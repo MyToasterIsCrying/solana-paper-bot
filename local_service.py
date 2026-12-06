@@ -270,7 +270,12 @@ class LocalPaperService:
                     db.log_skip(con, run_id, candidate["token_address"], symbol, "executor",
                                 f"no fresh verified quote: {item.get('quote_error', 'quote unavailable')}")
                 elif decision == "entry_candidate":
-                    if not self.allow_entries:
+                    if not config.ENTRIES_ENABLED:
+                        db.log_skip(con, run_id, candidate["token_address"], symbol, "executor",
+                                    config.ENTRIES_PAUSED_REASON)
+                        decision = "entries_paused"
+                        suppressed_entries += 1
+                    elif not self.allow_entries:
                         db.log_skip(con, run_id, candidate["token_address"], symbol, "risk",
                                     "new entries disabled")
                         decision = "entries_disabled"
@@ -323,6 +328,8 @@ class LocalPaperService:
 
     def _refresh_dashboard(self):
         data = dashboard.build(self.db_path)
+        data["entries_enabled"] = config.ENTRIES_ENABLED
+        data["new_entries_enabled"] = config.ENTRIES_ENABLED
         data["schedule"] = {
             "active": True,
             "cadence": "Local position monitoring every 60 seconds; discovery every 15 minutes",

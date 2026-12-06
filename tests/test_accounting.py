@@ -48,6 +48,10 @@ class Base(unittest.TestCase):
         self.dbp = os.path.join(self.tmp, "test_ledger.db")
         self.lock = os.path.join(self.tmp, "test.lock")
         self.assertNotEqual(os.path.abspath(self.dbp), os.path.abspath(config.DB_PATH))
+        self._entries_prev = config.ENTRIES_ENABLED
+        config.ENTRIES_ENABLED = True   # production default is False; tests that trade must opt in
+    def tearDown(self):
+        config.ENTRIES_ENABLED = self._entries_prev
     def run_cycle(self, md):
         return run_cycle.run(db_path=self.dbp, md=md, trigger="test", lock_path=self.lock)
     def con(self):
@@ -184,6 +188,33 @@ class TestAccounting(Base):
             holder.terminate()
             holder.wait()
             holder.stdout.close()
+
+class TestEntriesPause(Base):
+    def test_entries_kill_switch_blocks_buys_not_exits(self):
+        md = FixtureMarketData({"TOKEN_P1": {"price": 1.0}})
+        config.ENTRIES_ENABLED = False
+        out = self.run_cycle(md)
+        self.assertEqual(out["status"], "ok")
+        self.assertEqual(out["entries"], [])
+        c = self.con()
+        self.assertEqual(len(db.open_positions(c)), 0)
+        row = c.execute("SELECT stage, reason FROM skips WHERE token_address='TOKEN_P1' AND reason=?",
+                        (config.ENTRIES_PAUSED_REASON,)).fetchone()
+        self.assertIsNotNone(row)
+        self.assertEqual(row[0], "executor")
+        ev = c.execute("SELECT decision FROM evaluations WHERE token_address='TOKEN_P1'").fetchone()
+        self.assertEqual(ev[0], "entries_paused")
+        # open under the switch, then pause again: stop-loss must still fire
+        config.ENTRIES_ENABLED = True
+        self.run_cycle(md)
+        self.assertEqual(len(db.open_positions(self.con())), 1)
+        config.ENTRIES_ENABLED = False
+        md.tokens["TOKEN_P1"]["price"] = 0.90
+        out = self.run_cycle(md)
+        self.assertEqual(len(out["exits"]), 1)
+        self.assertEqual(out["exits"][0]["reason"], "stop_loss")
+        self.assertEqual(len(db.open_positions(self.con())), 0)
+        self.assert_equity_identity()
 
 class TestDedup(Base):
     def test_dedupe_helper(self):

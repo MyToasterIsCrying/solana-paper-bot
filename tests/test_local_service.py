@@ -55,6 +55,10 @@ class LocalServiceTests(unittest.TestCase):
         self.db_path = os.path.join(self.tmp, "local-test.db")
         self.lock_path = os.path.join(self.tmp, "service.lock")
         self.dashboard_path = os.path.join(self.tmp, "dashboard.json")
+        self._entries_prev = config.ENTRIES_ENABLED
+        config.ENTRIES_ENABLED = True
+    def tearDown(self):
+        config.ENTRIES_ENABLED = self._entries_prev
 
     def service(self, clock=None, md_factory=None, context=None, allow_entries=False):
         return LocalPaperService(
@@ -235,6 +239,28 @@ class LocalServiceTests(unittest.TestCase):
             "SELECT decision FROM evaluations").fetchone()[0], "entries_disabled")
         self.assertTrue(con.execute(
             "SELECT 1 FROM skips WHERE stage='risk' AND reason='new entries disabled'").fetchone())
+        con.close()
+
+    def test_config_entries_kill_switch_overrides_allow_entries(self):
+        md = FixtureMarketData({"TOKEN_D3": {"price": 1.0}})
+        batch = discover_batch([], [], md=md)
+        con = db.connect(self.db_path)
+        cur = con.execute(
+            "INSERT INTO runs(started_at,status,trigger,event) VALUES (?,?,?,?)",
+            (db.now_iso(), "running", "local-discovery", "local"))
+        run_id = cur.lastrowid
+        con.commit()
+        con.close()
+        config.ENTRIES_ENABLED = False
+        service = self.service(allow_entries=True)
+        service.discovery_run_id = run_id
+        service._apply_discovery(batch)
+        con = db.connect(self.db_path)
+        self.assertEqual(len(db.open_positions(con)), 0)
+        self.assertEqual(con.execute("SELECT decision FROM evaluations").fetchone()[0], "entries_paused")
+        self.assertTrue(con.execute(
+            "SELECT 1 FROM skips WHERE stage='executor' AND reason=?",
+            (config.ENTRIES_PAUSED_REASON,)).fetchone())
         con.close()
 
     def test_safety_api_failure_is_returned_for_logging(self):

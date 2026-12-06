@@ -70,6 +70,14 @@ MAX_SINGLE_HOLDER_PCT = 10.0   # excluding known AMM/pool accounts
 MAX_TOP10_HOLDERS_PCT = 30.0   # excluding known AMM/pool accounts
 MAX_RUGCHECK_SCORE_NORM = 50   # RugCheck normalised risk score (higher = riskier)
 
+# --- Entry kill switch (NEW simulated buys only; exits unchanged) ---
+# False = Executor will not open new positions. Scanning, safety, scoring, and
+# 6%/12% exits keep running. Re-enable only by setting this True (the live
+# Windows local service must then be restarted so it reloads this module).
+# --allow-entries cannot override a False value.
+ENTRIES_ENABLED = False
+ENTRIES_PAUSED_REASON = "skipped: entries paused"
+
 # --- Analyst ---
 ENTRY_SCORE_THRESHOLD = 65
 

@@ -64,6 +64,8 @@ def build(db_path=None):
         "recent_evaluations": [dict(r) for r in con.execute(
             "SELECT ts, symbol, token_address, price_usd, liquidity_usd, safety_passed, safety_detail, score, decision, source_url"
             " FROM evaluations ORDER BY id DESC LIMIT 15")],
+        "entries_enabled": config.ENTRIES_ENABLED,
+        "new_entries_enabled": config.ENTRIES_ENABLED,
         "trade_history": trades, "schedule": schedule,
         "recent_runs": [dict(r) for r in con.execute(
             "SELECT id, started_at, finished_at, status, trigger, event, github_run_id, github_run_url, scheduled_for,"
@@ -88,6 +90,7 @@ def text(d):
          f"Fees: {f(d['total_fees_usd'])}  Est. slippage: {f(d['total_slippage_usd'])}  Max drawdown: {d['max_drawdown_pct']:.2f}%",
          f"Latest scan: {d['latest_scan']['ts'] if d['latest_scan'] else 'never'}   Runs: {d['runs_total']} (overlap skips {d['overlap_skips']})",
          f"Errors: {d['errors_count']}  Skips: {d['skips_count']} {d['skips_by_stage']}",
+         f"Entries: {'ENABLED' if d.get('entries_enabled') else 'PAUSED — no new simulated buys; exits still monitored'}",
          f"Schedule: {d['schedule'].get('note')}", "Open positions:"]
     for p in d["open_positions"]:
         L.append(f"  {p['symbol']} {p['token_address']} qty {p['qty']:.4f} entry {p['entry_mid_price']:.8g} last {p['last_price']:.8g} uPnL {f(p['unrealized_pnl_usd'])}")

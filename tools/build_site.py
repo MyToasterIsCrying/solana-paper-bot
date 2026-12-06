@@ -17,6 +17,7 @@ TEMPLATE = r"""<!doctype html>
 .wrap{max-width:980px;margin:0 auto;padding:12px}
 .banner{background:var(--warn);color:#1b1400;font-weight:700;text-align:center;padding:10px;border-radius:10px;margin:8px 0 12px}
 .stale{background:var(--bad);color:#fff;font-weight:600;padding:10px;border-radius:10px;margin-bottom:12px;display:none}
+.paused{background:var(--warn);color:#1b1400;font-weight:700;padding:10px;border-radius:10px;margin-bottom:12px;display:none}
 h1{font-size:22px;margin:4px 0}h2{font-size:17px;margin:22px 0 8px}
 .sub{color:var(--muted);font-size:13px}
 .grid{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}@media(min-width:700px){.grid{grid-template-columns:repeat(4,1fr)}}
@@ -33,6 +34,7 @@ dl{display:grid;grid-template-columns:auto 1fr;gap:4px 12px;margin:0}dt{color:va
 </style></head><body><div class="wrap">
 <div class="banner">PAPER TRADING ONLY — simulated $100 account. No wallet, no keys, no real transactions.</div>
 <div class="stale" id="stale"></div>
+<div class="paused" id="paused"></div>
 <h1>Solana Paper Bot 2.0</h1>
 <div class="sub" id="gen"></div>
 <h2>Portfolio</h2><div class="grid" id="metrics"></div>
@@ -65,6 +67,7 @@ const tok=a=>link('https://dexscreener.com/solana/'+a,`<span class="mono">${shor
 $('gen').textContent='Dashboard generated '+et(D.generated_at);
 const ls=D.latest_scan&&D.latest_scan.ts;
 if(!ls||(Date.now()-new Date(ls))>45*60000){const e=$('stale');e.style.display='block';e.textContent='STALE: latest scan was '+(ls?et(ls)+' ('+ago(ls)+')':'never')+'. Scheduled runs may be delayed or stopped.'}
+if(D.entries_enabled===false||D.new_entries_enabled===false){const e=$('paused');e.style.display='block';e.textContent='NEW SIMULATED ENTRIES ARE PAUSED. Existing positions are still monitored and closed with the original 6% stop / 12% target.'}
 const wr=D.win_rate_pct==null?'n/a':D.win_rate_pct.toFixed(1)+'%';
 $('metrics').innerHTML=[[usd(D.portfolio_value_usd),'Portfolio value'],[usd(D.cash_usd),'Cash'],[D.open_positions.length+' / 3','Open positions'],[usd(D.realized_pnl_usd,4),'Realized P/L'],[usd(D.unrealized_pnl_usd,4),'Unrealized P/L'],[wr,'Win rate'],[String(D.closed_trades),'Closed trades ('+D.total_fills+' fills)'],[D.max_drawdown_pct.toFixed(2)+'%','Max drawdown'],[usd(D.total_fees_usd,4),'Fees (est.)'],[usd(D.total_slippage_usd,4),'Slippage (est.)'],[usd(D.total_pnl_usd,4),'Total P/L vs $100'],[String(D.runs_total),'Runs logged']].map(([v,l])=>`<div class="m"><div class="v">${v}</div><div class="l">${l}</div></div>`).join('');
 const g=D.last_github_run;

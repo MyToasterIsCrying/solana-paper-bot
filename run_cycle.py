@@ -98,6 +98,10 @@ def scan_and_enter(con, md, run_id, summary):
         elif not entry:
             db.log_skip(con, run_id, c["token_address"], c["symbol"], "analyst",
                         f"score {sc_total} (threshold {config.ENTRY_SCORE_THRESHOLD}) gates={sdet['gates_failed']}")
+        elif not config.ENTRIES_ENABLED:
+            decision = "entries_paused"
+            db.log_skip(con, run_id, c["token_address"], c["symbol"], "executor",
+                        config.ENTRIES_PAUSED_REASON)
         else:
             ok, why, budget = risk.approve_entry(con, c)
             if not ok:
